@@ -45,6 +45,7 @@
 ### 任务 1：便携根解析与路径应用
 
 **文件：**
+
 - 创建：`packages/desktop/src/process/utils/portableRoot.ts`
 - 测试：`tests/unit/process/portableRoot.test.ts`
 
@@ -84,7 +85,9 @@ describe('resolvePortableRoot', () => {
 
   it('returns null when no env override and no marker exist', () => {
     expect(resolvePortableRoot({ env: {}, execPath: 'C:/x/Program/AionUi.exe', exists: noopExists })).toBeNull();
-    expect(resolvePortableRoot({ env: {}, execPath: 'C:/Program Files/AionUi/AionUi.exe', exists: noopExists })).toBeNull();
+    expect(
+      resolvePortableRoot({ env: {}, execPath: 'C:/Program Files/AionUi/AionUi.exe', exists: noopExists })
+    ).toBeNull();
   });
 });
 
@@ -135,6 +138,7 @@ export function applyPortablePaths(
 ```
 
 规则：
+
 - `exists` 缺省为 `fs.existsSync`。
 - `env.AIONUI_PORTABLE_ROOT` 非空：`root = path.resolve(value)`，**不**再校验 `portable` 文件（启动器已确认，信任环境变量）。
 - 否则取 `execDir = path.dirname(execPath)`；当 `path.basename(execDir).toLowerCase() === 'program'` 且 `exists(path.join(execDir, '..', 'portable'))` 时，`root = path.resolve(path.join(execDir, '..'))`。
@@ -159,6 +163,7 @@ git commit -m "feat: resolve portable data root"
 ### 任务 2：在主进程最早处接入便携路径
 
 **文件：**
+
 - 修改：`packages/desktop/src/process/utils/configureChromium.ts`（文件顶部导入区与第一个可执行语句之间）
 - 测试：`tests/unit/process/configureChromiumPortableOrder.test.ts`
 
@@ -192,10 +197,13 @@ describe('configureChromium portable ordering', () => {
 - [ ] **步骤 3：修改 `configureChromium.ts`**
 
 - 在文件顶部 import 区加入：
+
 ```ts
 import { resolvePortableRoot, applyPortablePaths } from './portableRoot';
 ```
+
 - 在 `e2eUserDataDir` 常量定义**之前**插入：
+
 ```ts
 // Portable mode: redirect all Electron state (userData/session/temp) into the
 // portable Data directory before any other getPath('userData') call.
@@ -225,6 +233,7 @@ git commit -m "feat: enable portable data dir at startup"
 ### 任务 3：启动器
 
 **文件：**
+
 - 创建：`launcher/AionUi.Launcher.cs`
 
 - [ ] **步骤 1：实现启动器源码**
@@ -322,12 +331,14 @@ internal static class Launcher
 - [ ] **步骤 2：编译验证**
 
 运行（PowerShell）：
+
 ```powershell
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 & $csc /nologo /target:winexe /out:$env:TEMP\AionUi.Launcher.Test.exe /reference:System.Windows.Forms.dll launcher/AionUi.Launcher.cs
 if ($LASTEXITCODE -ne 0) { exit 1 }
 Get-Item $env:TEMP\AionUi.Launcher.Test.exe | Select-Object Name,Length
 ```
+
 预期：退出码 0，输出一个 PE 文件及大小。
 
 - [ ] **步骤 3：Commit**
@@ -342,6 +353,7 @@ git commit -m "feat: add portable launcher"
 ### 任务 4：仅保留简中/美英
 
 **文件：**
+
 - 删除：`packages/desktop/src/renderer/services/i18n/locales/{ja-JP,zh-TW,ko-KR,tr-TR,ru-RU,uk-UA,pt-BR,de-DE,es-ES,fr-FR,fa-IR}`
 - 修改：`packages/desktop/src/common/config/i18n-config.json`
 - 修改：`packages/desktop/src/common/config/i18n.ts`
@@ -413,6 +425,7 @@ git commit -m "feat: keep only zh-CN and en-US locales"
 ### 任务 5：便携版构建脚本
 
 **文件：**
+
 - 创建：`scripts/build-portable-win.js`
 - 测试：`tests/unit/build-scripts/portableLayout.test.ts`
 - 修改：`package.json`（新增脚本）
@@ -474,6 +487,7 @@ function buildPortableLayout({ unpackedDir, outputDir, launcherExe, version }) {
 ```
 
 规则：
+
 - 组装根目录固定为 `<outputDir>/AionUi`；若已存在先删除。
 - `fs.cpSync(unpackedDir, <root>/Program, { recursive: true })`。
 - `fs.copyFileSync(launcherExe, <root>/AionUi.exe)`。
@@ -483,6 +497,7 @@ function buildPortableLayout({ unpackedDir, outputDir, launcherExe, version }) {
 - 压缩：优先使用 `tar -a -c -f <zip> -C <outputDir> AionUi`（Win11 自带 bsdtar）；失败则回退 `Compress-Archive -Path <root> -DestinationPath <zip> -Force`。
 
 脚本主流程（`main()`，仅在直接执行时运行，`require.main === module` 判断）：
+
 1. `execSync('bunx electron-vite build --config packages/desktop/electron.vite.config.ts', { stdio: 'inherit' })`
 2. `execSync('bunx electron-builder --config packages/desktop/electron-builder.yml --config.win.target=dir --win --x64 --publish=never', { stdio: 'inherit' })`
 3. 编译启动器：定位 `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`，执行 `/nologo /target:winexe /out:<dist>/AionUi.exe /reference:System.Windows.Forms.dll <repo>/launcher/AionUi.Launcher.cs`
@@ -512,6 +527,7 @@ git commit -m "feat: add portable windows build script"
 ### 任务 6：CI 工作流
 
 **文件：**
+
 - 创建：`.github/workflows/portable-win.yml`
 - 修改：`.github/workflows/_build-reusable.yml`（artifact 清理与上传路径）
 
@@ -556,9 +572,11 @@ jobs:
 - [ ] **步骤 3：验证 YAML**
 
 运行：
+
 ```bash
 node -e "const y=require('js-yaml'),fs=require('fs');for(const f of ['.github/workflows/portable-win.yml','.github/workflows/_build-reusable.yml']){y.load(fs.readFileSync(f,'utf8'));console.log('ok',f)}"
 ```
+
 预期：两行 `ok ...`，无异常。
 
 - [ ] **步骤 4：Commit**
@@ -573,6 +591,7 @@ git commit -m "ci: build win11 x64 portable artifact"
 ### 任务 7：推送、云编译与端到端验收
 
 **文件：**
+
 - 修改：`README.md`（新增「Windows 便携版」小节，说明布局、`portable` 标志、Data 含义、自动更新已禁用、影子系统建议把整个目录放入排除区）
 
 - [ ] **步骤 1：补充 README**
