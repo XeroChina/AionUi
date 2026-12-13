@@ -26,9 +26,16 @@ function run(command, args, options = {}) {
 function createZip(outputDir, rootName, zipPath) {
   fs.rmSync(zipPath, { force: true });
 
-  // Win11 ships bsdtar, which writes a normal zip with `-a`.
-  const tar = spawnSync('tar', ['-a', '-c', '-f', zipPath, '-C', outputDir, rootName], { stdio: 'inherit' });
+  // Win11 ships bsdtar, which writes a normal zip with `-a`. Keep every
+  // argument drive-letter-free: bsdtar parses an absolute `C:\...` value as
+  // a remote host spec, so run it from the output directory with plain names.
+  const tar = spawnSync('tar', ['-a', '-c', '-f', path.basename(zipPath), '-C', '.', rootName], {
+    cwd: outputDir,
+    stdio: 'inherit',
+  });
   if (tar.status === 0 && fs.existsSync(zipPath)) return;
+
+  fs.rmSync(zipPath, { force: true });
 
   const powershell = spawnSync(
     'pwsh',
