@@ -52,6 +52,9 @@ if (!portableResolution && !app.isPackaged && !e2eUserDataDir) {
 // Portable mode wins over both the E2E sandbox and the dev app-name override.
 if (portableResolution) {
   applyPortablePaths(app, portableResolution);
+  // Keep a directly-launched Program\AionUi.exe from reaching the update feed
+  // too; the launcher sets the same variable, this covers the fallback path.
+  process.env.AIONUI_DISABLE_AUTO_UPDATE = '1';
 }
 
 // app.disableHardwareAcceleration() must run before app is ready.

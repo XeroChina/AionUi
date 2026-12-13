@@ -32,6 +32,7 @@ vi.mock('electron', async () => {
 describe('configureChromium portable integration', () => {
   afterAll(() => {
     fs.rmSync(hoistedRoot, { recursive: true, force: true });
+    delete process.env.AIONUI_DISABLE_AUTO_UPDATE;
   });
 
   it('redirects userData and temp to the portable Data dir before dev overrides', async () => {
@@ -43,5 +44,8 @@ describe('configureChromium portable integration', () => {
     // The last word wins for Electron: portable must be applied after nothing else.
     expect(userDataCalls[userDataCalls.length - 1].value).toBe(path.join(hoistedRoot, 'Data'));
     expect(calls).toContainEqual({ name: 'temp', value: path.join(hoistedRoot, 'Data', 'temp') });
+    // The launcher normally sets this; direct Program\AionUi.exe launches must
+    // also stay clear of the NSIS auto-updater.
+    expect(process.env.AIONUI_DISABLE_AUTO_UPDATE).toBe('1');
   });
 });
