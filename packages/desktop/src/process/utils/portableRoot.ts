@@ -58,10 +58,12 @@ export function resolvePortableRoot(options: {
  * Must run before any app.getPath('userData') / app.getPath('temp') call.
  */
 export function applyPortablePaths(
-  app: { setPath: (name: 'userData' | 'temp', value: string) => void },
+  app: { setPath: (name: 'userData' | 'temp' | 'logs', value: string) => void },
   resolution: PortableResolution
 ): void {
   fs.mkdirSync(resolution.dataDir, { recursive: true });
   app.setPath('userData', resolution.dataDir);
   app.setPath('temp', resolution.tempDir);
+  // Electron's logs dir does not follow userData on Windows; point it into Data too.
+  app.setPath('logs', path.join(resolution.dataDir, 'logs'));
 }

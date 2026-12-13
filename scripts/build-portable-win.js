@@ -62,6 +62,8 @@ function buildPortableLayout({ unpackedDir, outputDir, launcherExe, version }) {
   fs.copyFileSync(launcherExe, path.join(root, 'AionUi.exe'));
   fs.writeFileSync(path.join(root, 'portable'), '');
   fs.mkdirSync(path.join(root, 'Data'), { recursive: true });
+  // Keep the empty Data directory present inside the zip archive.
+  fs.writeFileSync(path.join(root, 'Data', '.gitkeep'), '');
 
   const zipPath = path.join(outputDir, `AionUi-${version}-win-x64-portable.zip`);
   createZip(outputDir, 'AionUi', zipPath);
@@ -110,6 +112,12 @@ function main() {
     launcherExe,
     version: pkg.version,
   });
+
+  // Keep only the deliverable in out/: the CI artifact glob would otherwise
+  // also pick up the intermediate launcher exe and electron-builder debug yml.
+  fs.rmSync(launcherExe, { force: true });
+  fs.rmSync(path.join(outDir, 'builder-debug.yml'), { force: true });
+
   console.log(`[portable] built ${zip}`);
 }
 

@@ -55,6 +55,8 @@ describe('applyPortablePaths', () => {
       expect(fs.existsSync(path.join(tmp, 'Data'))).toBe(true);
       expect(calls).toContainEqual(['userData', path.join(tmp, 'Data')]);
       expect(calls).toContainEqual(['temp', path.join(tmp, 'Data', 'temp')]);
+      // Electron's logs dir does not follow userData on Windows; redirect it too.
+      expect(calls).toContainEqual(['logs', path.join(tmp, 'Data', 'logs')]);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
