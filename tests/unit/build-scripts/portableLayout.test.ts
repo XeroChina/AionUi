@@ -29,7 +29,11 @@ describe('buildPortableLayout', () => {
     expect(fs.existsSync(path.join(root, 'portable'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'Data'))).toBe(true);
     expect(fs.existsSync(zip)).toBe(true);
-    const entries = execFileSync('tar', ['-tf', zip], { encoding: 'utf-8' });
+    // bsdtar treats a drive-letter path as a remote host, so list from the zip's own directory.
+    const entries = execFileSync('tar', ['-tf', path.basename(zip)], {
+      cwd: path.dirname(zip),
+      encoding: 'utf-8',
+    });
     expect(entries).toContain('AionUi/portable');
     expect(entries).toContain('AionUi/Program/AionUi.exe');
   });
