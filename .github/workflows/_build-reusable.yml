@@ -649,7 +649,8 @@ jobs:
         shell: bash
         run: |
           echo "Removing non-installer files from out/ ..."
-          rm -f out/*.blockmap out/*.zip out/*.yml out/builder-debug.yml 2>/dev/null || true
+          rm -f out/*.blockmap out/*.yml out/builder-debug.yml 2>/dev/null || true
+          find out -maxdepth 1 -name '*.zip' ! -name '*-portable.zip' -delete 2>/dev/null || true
           echo "Remaining artifacts:"
           ls -lh out/ || true
 
@@ -666,6 +667,7 @@ jobs:
             out/*.dmg
             out/*.deb
             out/AionUi-*-mac-*.zip
+            out/*-portable.zip
             out/*.yml
           if-no-files-found: warn
           retention-days: 7
