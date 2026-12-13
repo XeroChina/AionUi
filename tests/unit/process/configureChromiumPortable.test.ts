@@ -20,9 +20,7 @@ vi.mock('electron', async () => {
       // dev app-name override, which runs later in configureChromium.
       isPackaged: false,
       getPath: (name: string) =>
-        name === 'exe'
-          ? pathMod.join(root, 'Program', 'AionUi.exe')
-          : pathMod.join(root, 'userData-fallback'),
+        name === 'exe' ? pathMod.join(root, 'Program', 'AionUi.exe') : pathMod.join(root, 'userData-fallback'),
       setPath: (name: string, value: string) => {
         calls.push({ name, value });
       },

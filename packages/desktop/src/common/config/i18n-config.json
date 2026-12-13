@@ -1,10 +1,7 @@
 {
   "referenceLanguage": "en-US",
   "fallbackLanguage": "en-US",
-  "supportedLanguages": [
-    "zh-CN",
-    "en-US"
-  ],
+  "supportedLanguages": ["zh-CN", "en-US"],
   "modules": [
     "common",
     "agentMode",
