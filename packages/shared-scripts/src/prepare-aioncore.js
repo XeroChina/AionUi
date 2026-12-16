@@ -306,6 +306,13 @@ function verifyDownloadedArchive({ archivePath, binaryName, url }) {
     return;
   }
 
+  // If the archive could not be listed at all (e.g. a mocked PATH toolchain in
+  // tests, or a non-archive error page), let the extraction step produce the
+  // authoritative error instead of guessing here.
+  if (entries.length === 0 && listingError) {
+    return;
+  }
+
   const shownEntries = entries.slice(0, 10).join(', ') || '(none readable)';
   const detail = listingError ? `${shownEntries} — tar: ${listingError}` : shownEntries;
   throw new Error(
