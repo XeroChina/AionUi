@@ -213,16 +213,31 @@ function getDownloadUrl(assetName, tag) {
 function downloadFile(url, outputPath) {
   console.log(`  Downloading aioncore from ${url}`);
   if (process.platform === 'win32') {
-    const ps = `$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '${url}' -OutFile '${outputPath.replace(/'/g, "''")}'`;
-    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], {
-      timeout: 120000,
-    });
+    // Prefer curl.exe (bundled with GitHub Windows runners; not affected by the
+    // Invoke-WebRequest/IE-engine quirks) and fall back to PowerShell.
+    try {
+      execFileSync('curl.exe', ['-fSL', '--retry', '3', '--retry-all-errors', '-o', outputPath, url], {
+        timeout: 180000,
+      });
+      return;
+    } catch {
+      const ps = `$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '${url}' -OutFile '${outputPath.replace(/'/g, "''")}'`;
+      execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        timeout: 180000,
+      });
+    }
     return;
   }
   try {
-    execFileSync('curl', ['-L', '--fail', '--silent', '--show-error', '-o', outputPath, url], { timeout: 120000 });
+    execFileSync(
+      'curl',
+      ['-L', '--fail', '--retry', '3', '--retry-all-errors', '--silent', '--show-error', '-o', outputPath, url],
+      {
+        timeout: 180000,
+      }
+    );
   } catch {
-    execFileSync('wget', ['-q', '-O', outputPath, url], { timeout: 120000 });
+    execFileSync('wget', ['-q', '-O', outputPath, url], { timeout: 180000 });
   }
 }
 
@@ -238,6 +253,58 @@ function extractArchive(archivePath, outputDir, platform) {
   } else {
     execFileSync('tar', ['-xzf', archivePath, '-C', outputDir]);
   }
+}
+
+/**
+ * Confirm a downloaded archive actually contains the expected binary.
+ *
+ * A proxy/CDN can answer HTTP 200 with an HTML error page; without this check the
+ * failure only surfaces later as a confusing "binary not found". Throws with the
+ * download URL, any readable archive entries, and the first bytes of the file so
+ * CI logs are enough to diagnose a broken download.
+ */
+function verifyDownloadedArchive({ archivePath, binaryName, url }) {
+  let head = '';
+  try {
+    const fd = fs.openSync(archivePath, 'r');
+    const buffer = Buffer.alloc(512);
+    const read = fs.readSync(fd, buffer, 0, buffer.length, 0);
+    fs.closeSync(fd);
+    head = buffer.subarray(0, read).toString('utf8').replace(/\s+/g, ' ').trim();
+  } catch {
+    /* unreadable file — reported through the missing-entry error below */
+  }
+
+  let entries = [];
+  let listingError = '';
+  try {
+    const args = /\.zip$/i.test(archivePath)
+      ? ['-tf', path.basename(archivePath)]
+      : ['-tzf', path.basename(archivePath)];
+    const listing = execFileSync('tar', args, {
+      cwd: path.dirname(archivePath),
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    entries = listing
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch (error) {
+    listingError = error instanceof Error ? error.message : String(error);
+  }
+
+  if (entries.some((entry) => entry === binaryName || entry.endsWith(`/${binaryName}`))) {
+    return;
+  }
+
+  const shownEntries = entries.slice(0, 10).join(', ') || '(none readable)';
+  const detail = listingError ? `${shownEntries} — tar: ${listingError}` : shownEntries;
+  throw new Error(
+    `Downloaded archive is missing "${binaryName}" (url: ${url}).` +
+      ` Archive entries: ${detail}.` +
+      ` First bytes: ${head ? `"${head.slice(0, 200)}"` : '(empty)'}`
+  );
 }
 
 function findBinaryInDir(dir, binaryName) {
@@ -414,10 +481,31 @@ function downloadAndExtract(platform, arch, tag) {
   removeDirectorySafe(tempDir);
   ensureDirectory(tempDir);
 
-  downloadFile(url, archivePath);
+  const binaryName = getBinaryName(platform);
+
+  // Download + verify, with one retry: a proxy can serve an error page with
+  // HTTP 200, which would otherwise only surface as a missing binary.
+  let verificationError = null;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    fs.rmSync(archivePath, { force: true });
+    downloadFile(url, archivePath);
+    try {
+      verifyDownloadedArchive({ archivePath, binaryName, url });
+      verificationError = null;
+      break;
+    } catch (error) {
+      verificationError = error;
+      if (attempt < 2) {
+        console.warn('  aioncore download failed verification, retrying (1/2)...');
+      }
+    }
+  }
+  if (verificationError) {
+    throw verificationError;
+  }
+
   extractArchive(archivePath, extractDir, platform);
 
-  const binaryName = getBinaryName(platform);
   const binaryPath = findBinaryInDir(extractDir, binaryName);
   if (!binaryPath) {
     throw new Error(`Binary ${binaryName} not found in downloaded archive`);
@@ -587,5 +675,6 @@ module.exports = {
   getActionsArtifactMissingMessage,
   getActionsArtifactName,
   prepareAioncore,
+  verifyDownloadedArchive,
   verifyPreparedAioncoreBundle,
 };
