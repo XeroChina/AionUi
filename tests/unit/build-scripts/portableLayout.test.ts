@@ -27,6 +27,7 @@ describe('buildPortableLayout', () => {
     expect(fs.existsSync(path.join(root, 'Program', 'AionUi.exe'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'AionUi.exe'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'portable'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'patch-portable-agents.js'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'Data'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'Data', '.gitkeep'))).toBe(true);
     expect(fs.existsSync(zip)).toBe(true);
@@ -36,6 +37,7 @@ describe('buildPortableLayout', () => {
       encoding: 'utf-8',
     });
     expect(entries).toContain('AionUi/portable');
+    expect(entries).toContain('AionUi/patch-portable-agents.js');
     expect(entries).toContain('AionUi/Data/.gitkeep');
     expect(entries).toContain('AionUi/Program/AionUi.exe');
   });

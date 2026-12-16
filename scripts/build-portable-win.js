@@ -60,6 +60,11 @@ function buildPortableLayout({ unpackedDir, outputDir, launcherExe, version }) {
 
   fs.cpSync(unpackedDir, path.join(root, 'Program'), { recursive: true });
   fs.copyFileSync(launcherExe, path.join(root, 'AionUi.exe'));
+  // Shipped next to the launcher; AionUi.Launcher.exe runs it before startup.
+  const agentsPatch = path.join(__dirname, '..', 'launcher', 'patch-portable-agents.js');
+  if (fs.existsSync(agentsPatch)) {
+    fs.copyFileSync(agentsPatch, path.join(root, 'patch-portable-agents.js'));
+  }
   fs.writeFileSync(path.join(root, 'portable'), '');
   fs.mkdirSync(path.join(root, 'Data'), { recursive: true });
   // Keep the empty Data directory present inside the zip archive.

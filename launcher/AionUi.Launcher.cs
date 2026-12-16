@@ -35,6 +35,52 @@ internal static class Launcher
         return sb.ToString();
     }
 
+    // Best-effort pre-start repair of the bundled agent catalog. Uses the Node
+    // runtime already shipped in Program\resources (Node 24 exposes
+    // node:sqlite) so the launcher stays dependency-free. Never blocks startup:
+    // no DB on first run, no local CLI, or any failure is simply ignored.
+    private static void TryPatchAgents(string root)
+    {
+        try
+        {
+            string script = Path.Combine(root, "patch-portable-agents.js");
+            if (!File.Exists(script)) return;
+
+            string nodeRoot = Path.Combine(root, "Program", "resources", "bundled-aioncore",
+                "win32-x64", "managed-resources", "node");
+            if (!Directory.Exists(nodeRoot)) return;
+
+            string nodeExe = null;
+            foreach (string dir in Directory.GetDirectories(nodeRoot))
+            {
+                string candidate = Path.Combine(dir, "node.exe");
+                if (File.Exists(candidate)) { nodeExe = candidate; break; }
+            }
+            if (nodeExe == null) return;
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = nodeExe,
+                Arguments = Quote(script) + " " + Quote(root),
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            psi.EnvironmentVariables["AIONUI_PORTABLE_ROOT"] = root;
+            using (Process p = Process.Start(psi))
+            {
+                if (p != null && !p.WaitForExit(15000))
+                {
+                    try { p.Kill(); } catch { /* ignore */ }
+                }
+            }
+        }
+        catch
+        {
+            // Startup must never depend on the patch succeeding.
+        }
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -57,6 +103,8 @@ internal static class Launcher
             MessageBox.Show("Cannot find Program\\AionUi.exe.", "AionUi Portable", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 3;
         }
+
+        TryPatchAgents(root);
 
         var start = new ProcessStartInfo
         {
