@@ -245,8 +245,16 @@ function extractArchive(archivePath, outputDir, platform) {
   ensureDirectory(outputDir);
   if (platform === 'win32' || archivePath.endsWith('.zip')) {
     if (platform === 'win32') {
-      const ps = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${outputDir.replace(/'/g, "''")}' -Force`;
-      execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+      // bsdtar (shipped with Windows runners) handles release zips reliably;
+      // Expand-Archive/ZipFile has failed on some runner images.
+      try {
+        execFileSync('tar', ['-xf', path.basename(archivePath), '-C', outputDir], {
+          cwd: path.dirname(archivePath),
+        });
+      } catch {
+        const ps = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${outputDir.replace(/'/g, "''")}' -Force`;
+        execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+      }
     } else {
       execFileSync('unzip', ['-o', archivePath, '-d', outputDir]);
     }
@@ -672,6 +680,7 @@ function prepareAioncore(options) {
 }
 
 module.exports = {
+  extractArchive,
   getActionsArtifactMissingMessage,
   getActionsArtifactName,
   prepareAioncore,
