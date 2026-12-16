@@ -38,8 +38,9 @@ internal static class Launcher
     // Best-effort pre-start repair of the bundled agent catalog. Uses the Node
     // runtime already shipped in Program\resources (Node 24 exposes
     // node:sqlite) so the launcher stays dependency-free. Never blocks startup:
-    // no DB on first run, no local CLI, or any failure is simply ignored.
-    private static void TryPatchAgents(string root)
+    // no local CLI or any failure is simply ignored; on a first run (no DB yet)
+    // a background pass waits for aioncore to create it.
+    private static void TryPatchAgents(string root, bool waitForDatabase)
     {
         try
         {
@@ -61,7 +62,7 @@ internal static class Launcher
             var psi = new ProcessStartInfo
             {
                 FileName = nodeExe,
-                Arguments = Quote(script) + " " + Quote(root),
+                Arguments = Quote(script) + " " + Quote(root) + (waitForDatabase ? " --wait" : ""),
                 WorkingDirectory = root,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -69,7 +70,8 @@ internal static class Launcher
             psi.EnvironmentVariables["AIONUI_PORTABLE_ROOT"] = root;
             using (Process p = Process.Start(psi))
             {
-                if (p != null && !p.WaitForExit(15000))
+                // The --wait pass needs to outlive aioncore's database creation.
+                if (p != null && !p.WaitForExit(waitForDatabase ? 75000 : 15000))
                 {
                     try { p.Kill(); } catch { /* ignore */ }
                 }
@@ -104,7 +106,8 @@ internal static class Launcher
             return 3;
         }
 
-        TryPatchAgents(root);
+        // Fast path: an existing Data dir is repaired before the backend reads it.
+        TryPatchAgents(root, false);
 
         var start = new ProcessStartInfo
         {
@@ -120,6 +123,13 @@ internal static class Launcher
         {
             using (Process p = Process.Start(start))
             {
+                // First launch: aioncore creates Data\aionui\aionui-backend.db
+                // only after the app is up, so the fast path above is a no-op.
+                // Repair it in the background as soon as the database appears.
+                var background = new System.Threading.Thread(() => TryPatchAgents(root, true));
+                background.IsBackground = true;
+                background.Start();
+
                 p.WaitForExit();
                 return p.ExitCode;
             }
