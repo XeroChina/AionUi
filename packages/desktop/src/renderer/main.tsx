@@ -61,16 +61,7 @@ import { ConfigProvider, Modal, Typography } from '@arco-design/web-react';
 import '@arco-design/web-react/es/_util/react-19-adapter';
 import '@arco-design/web-react/dist/css/arco.css';
 import enUS from '@arco-design/web-react/es/locale/en-US';
-import jaJP from '@arco-design/web-react/es/locale/ja-JP';
 import zhCN from '@arco-design/web-react/es/locale/zh-CN';
-import zhTW from '@arco-design/web-react/es/locale/zh-TW';
-import koKR from '@arco-design/web-react/es/locale/ko-KR';
-import trTR from '@arco-design/web-react/es/locale/tr-TR';
-import ruRU from '@arco-design/web-react/es/locale/ru-RU';
-import ptBR from '@arco-design/web-react/es/locale/pt-BR';
-import deDE from '@arco-design/web-react/es/locale/de-DE';
-import esES from '@arco-design/web-react/es/locale/es-ES';
-import frFR from '@arco-design/web-react/es/locale/fr-FR';
 import { useTranslation } from 'react-i18next';
 
 // Styles
@@ -89,7 +80,6 @@ configService.initialize().catch((err) => {
 
 // i18n
 import './services/i18n';
-import { isRtlLanguage } from './services/i18n/direction';
 import { registerPwa } from './services/registerPwa';
 
 import { ipcBridge } from '@/common';
@@ -156,17 +146,8 @@ const completeArcoLocale = (locale: ArcoLocaleInput): typeof enUS => ({
 // Every language AionUi ships that Arco publishes a locale for. Arco has no
 // uk-UA or fa-IR locale; those fall back to English component strings.
 const arcoLocales: Record<string, typeof enUS> = {
-  'zh-CN': zhCN,
-  'zh-TW': zhTW,
-  'ja-JP': jaJP,
-  'ko-KR': completeArcoLocale(koKR),
+  'zh-CN': completeArcoLocale(zhCN),
   'en-US': enUS,
-  'tr-TR': completeArcoLocale(trTR),
-  'ru-RU': completeArcoLocale(ruRU),
-  'pt-BR': completeArcoLocale(ptBR),
-  'de-DE': completeArcoLocale(deDE),
-  'es-ES': completeArcoLocale(esES),
-  'fr-FR': completeArcoLocale(frFR),
 };
 
 const INSTALLATION_INTEGRITY_FAILURES = new Set<RuntimeFailureKind>([
@@ -332,11 +313,7 @@ const Config: React.FC<PropsWithChildren> = ({ children }) => {
   } = useTranslation();
   const arcoLocale = arcoLocales[language] ?? enUS;
 
-  return React.createElement(
-    ConfigProvider,
-    { theme: { primaryColor: '#4E5969' }, locale: arcoLocale, rtl: isRtlLanguage(language) },
-    children
-  );
+  return React.createElement(ConfigProvider, { theme: { primaryColor: '#4E5969' }, locale: arcoLocale }, children);
 };
 
 const Main = () => {

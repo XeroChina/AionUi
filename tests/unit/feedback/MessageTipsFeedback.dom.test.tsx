@@ -527,11 +527,10 @@ describe('agent error locale copy', () => {
     }
   });
 
-  it('keeps agent error copy localized outside English and Chinese locales', () => {
+  it('keeps agent error copy localized for Simplified Chinese', () => {
     const localeDir = path.join(process.cwd(), 'packages/desktop/src/renderer/services/i18n/locales');
-    const localeNames = supportedLocaleNames.filter((localeName) => !['en-US', 'zh-CN', 'zh-TW'].includes(localeName));
 
-    for (const localeName of localeNames) {
+    for (const localeName of ['zh-CN']) {
       const locale = JSON.parse(readFileSync(path.join(localeDir, localeName, 'conversation.json'), 'utf8'));
       const agentError = locale.agentError;
 
@@ -607,7 +606,7 @@ describe('agent error locale copy', () => {
       /回饋/,
     ];
 
-    for (const localeName of ['en-US', 'zh-CN', 'zh-TW']) {
+    for (const localeName of ['en-US', 'zh-CN']) {
       const locale = JSON.parse(readFileSync(path.join(localeDir, localeName, 'conversation.json'), 'utf8'));
 
       for (const code of protocolCodes) {

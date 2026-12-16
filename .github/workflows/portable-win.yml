@@ -1,0 +1,28 @@
+name: 'Portable Win11 x64'
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to build from'
+        required: true
+        default: 'portable-win'
+        type: string
+  push:
+    branches: [portable-win]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/_build-reusable.yml
+    with:
+      matrix: '{"include":[{"platform":"windows-x64","os":"windows-2022","command":"node scripts/build-portable-win.js x64 --win --x64","artifact-name":"windows-portable-x64","arch":"x64"}]}'
+      ref: ${{ github.event.inputs.branch || github.ref_name }}
+      skip_code_quality: false
+      upload_installers_only: false
+      fail_on_build_failure: true
+      append_commit_hash: false
+    secrets: inherit

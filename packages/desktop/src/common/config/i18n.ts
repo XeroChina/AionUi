@@ -26,37 +26,12 @@ export function normalizeLanguageCode(language: string): SupportedLanguage {
   }
 
   const lower = normalized.toLowerCase();
-  // Traditional-script regions and explicit Hant tags must not degrade to
-  // Simplified Chinese: zh-HK / zh-MO / zh-Hant-* readers expect zh-TW.
+  // Only Simplified Chinese remains; every other zh variant falls back to it.
   if (lower.startsWith('zh')) {
-    return /\bhant\b|-hk\b|-mo\b/.test(lower) ? 'zh-TW' : 'zh-CN';
+    return 'zh-CN';
   }
 
-  const langOnly = lower.split('-')[0];
-  switch (langOnly) {
-    case 'ja':
-      return 'ja-JP';
-    case 'ko':
-      return 'ko-KR';
-    case 'tr':
-      return 'tr-TR';
-    case 'ru':
-      return 'ru-RU';
-    case 'uk':
-      return 'uk-UA';
-    case 'pt':
-      return 'pt-BR';
-    case 'de':
-      return 'de-DE';
-    case 'es':
-      return 'es-ES';
-    case 'fr':
-      return 'fr-FR';
-    case 'fa':
-      return 'fa-IR';
-    default:
-      return DEFAULT_LANGUAGE;
-  }
+  return DEFAULT_LANGUAGE;
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {

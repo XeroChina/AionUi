@@ -23,6 +23,10 @@ on:
         description: 'Only upload primary installers (exe/msi/dmg/deb), skip zip/yml/blockmap'
         type: boolean
         default: false
+      fail_on_build_failure:
+        description: 'Fail the workflow when a platform build fails instead of uploading nothing'
+        type: boolean
+        default: false
       aioncore_run_id:
         description: 'Optional AionCore Manual Build workflow run id to bundle instead of the pinned release'
         type: string
@@ -395,6 +399,11 @@ jobs:
             Write-Host "Windows build completed successfully"
           } catch {
             $BuildFailed = $true
+            $failOnFailure = '${{ inputs.fail_on_build_failure }}'.ToLower() -eq 'true'
+            if ($failOnFailure) {
+              Write-Error "${{ matrix.platform }} build failed and fail_on_build_failure is enabled."
+              exit 1
+            }
             Write-Warning "${{ matrix.platform }} build failed but will not block the workflow"
             Write-Host "::notice title=Windows build skipped::${{ matrix.platform }} build failed (see logs above) but workflow is allowed to continue."
           }
@@ -649,7 +658,8 @@ jobs:
         shell: bash
         run: |
           echo "Removing non-installer files from out/ ..."
-          rm -f out/*.blockmap out/*.zip out/*.yml out/builder-debug.yml 2>/dev/null || true
+          rm -f out/*.blockmap out/*.yml out/builder-debug.yml 2>/dev/null || true
+          find out -maxdepth 1 -name '*.zip' ! -name '*-portable.zip' -delete 2>/dev/null || true
           echo "Remaining artifacts:"
           ls -lh out/ || true
 
@@ -666,8 +676,9 @@ jobs:
             out/*.dmg
             out/*.deb
             out/AionUi-*-mac-*.zip
+            out/*-portable.zip
             out/*.yml
-          if-no-files-found: warn
+          if-no-files-found: ${{ inputs.fail_on_build_failure && 'error' || 'warn' }}
           retention-days: 7
 
   build-summary:

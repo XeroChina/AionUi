@@ -6,7 +6,7 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
+import React, { act } from 'react';
 
 const renderMock = vi.hoisted(() => vi.fn());
 
@@ -104,6 +104,10 @@ describe('MermaidBlock pan/zoom', () => {
     const inner = diagram.firstElementChild as HTMLElement;
     expect(inner.style.transform).toContain('scale(1)');
 
+    // The component resets transform/overlay in a passive effect keyed on `svg`;
+    // flush it before driving input so we don't race that reset.
+    await act(async () => {});
+
     fireEvent.click(screen.getByTestId('mermaid-zoom-in'));
     expect(inner.style.transform).toContain('scale(1.25)');
 
@@ -132,6 +136,8 @@ describe('MermaidBlock pan/zoom', () => {
   it('opens the zoom overlay when the static diagram is clicked', async () => {
     render(<MermaidBlock code={'graph TD; A-->B'} />);
     const diagram = await screen.findByTestId('mermaid-diagram');
+    // Flush the reset-on-new-svg passive effect before clicking (see above).
+    await act(async () => {});
     fireEvent.click(diagram);
     expect(screen.getByTestId('diagram-zoom-overlay')).toBeInTheDocument();
   });
@@ -139,6 +145,8 @@ describe('MermaidBlock pan/zoom', () => {
   it('opens the zoom overlay on click without panning when drag-to-pan is enabled', async () => {
     render(<MermaidBlock code={'graph TD; A-->B'} enablePanZoom />);
     const diagram = await screen.findByTestId('mermaid-diagram');
+    // Flush the reset-on-new-svg passive effect before driving the pointer (see above).
+    await act(async () => {});
 
     fireEvent.pointerDown(diagram, { pointerId: 1, button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(diagram, { pointerId: 1, clientX: 12, clientY: 11 });

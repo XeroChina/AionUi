@@ -11,6 +11,15 @@ import * as path from 'path';
 import os from 'os';
 import { getDevAppName } from '@/common/platform';
 import { applyGpuRecoveryFlags } from './gpuRecovery';
+import { applyPortablePaths, resolvePortableRoot } from './portableRoot';
+
+// ============ Portable mode ============
+// Resolve as early as possible (before any other getPath('userData') call),
+// but apply after the E2E/dev blocks so it wins over their setPath overrides.
+const portableResolution = resolvePortableRoot({
+  env: process.env,
+  execPath: app.getPath('exe'),
+});
 
 // ============ E2E test isolation ============
 // When running under E2E with an explicit sandbox dir, redirect userData there
@@ -20,7 +29,7 @@ import { applyGpuRecoveryFlags } from './gpuRecovery';
 // migration. Guarded by AIONUI_E2E_TEST so it never affects dev/production.
 // 仅 E2E：把 userData 指向一次性沙箱目录，避免测试读写真实数据库。
 const e2eUserDataDir = process.env.AIONUI_E2E_TEST === '1' ? process.env.AIONUI_E2E_USER_DATA_DIR : undefined;
-if (e2eUserDataDir && e2eUserDataDir.trim() !== '') {
+if (!portableResolution && e2eUserDataDir && e2eUserDataDir.trim() !== '') {
   fs.mkdirSync(e2eUserDataDir, { recursive: true });
   app.setPath('userData', e2eUserDataDir);
 }
@@ -31,13 +40,21 @@ if (e2eUserDataDir && e2eUserDataDir.trim() !== '') {
 // in case Rollup loads initStorage's chunk before this module runs.
 // 开发模式下设置独立 app 名称，userData 目录将与正式版隔离，允许同时运行
 // E2E 沙箱已显式设置 userData 时跳过，避免被 dev app 名覆盖。
-if (!app.isPackaged && !e2eUserDataDir) {
+if (!portableResolution && !app.isPackaged && !e2eUserDataDir) {
   const devAppName = getDevAppName();
   app.setName(devAppName);
   // In Electron 28+, setName alone no longer updates userData path on macOS.
   // Explicitly override userData to the dev directory.
   const appSupportDir = path.dirname(app.getPath('userData'));
   app.setPath('userData', path.join(appSupportDir, devAppName));
+}
+
+// Portable mode wins over both the E2E sandbox and the dev app-name override.
+if (portableResolution) {
+  applyPortablePaths(app, portableResolution);
+  // Keep a directly-launched Program\AionUi.exe from reaching the update feed
+  // too; the launcher sets the same variable, this covers the fallback path.
+  process.env.AIONUI_DISABLE_AUTO_UPDATE = '1';
 }
 
 // app.disableHardwareAcceleration() must run before app is ready.
