@@ -220,6 +220,26 @@ describe('runPortablePatch / wait / validate', () => {
       expect(probes).toBe(1);
     });
 
+    it('retries while the backend has not seeded the table yet', () => {
+      makeDb(patchRoot);
+      const local = path.join(patchRoot, 'bin', 'codebuddy.cmd');
+      let calls = 0;
+      const result = runPortablePatch({
+        root: patchRoot,
+        pathDirs: [],
+        waitMs: 1,
+        intervalMs: 0,
+        resolveCli: () => local,
+        probe: () => true,
+        patch: () => {
+          calls++;
+          return calls < 2 ? { changed: false, reason: 'no-table' } : { changed: true, reason: 'repointed' };
+        },
+      });
+      expect(calls).toBe(2);
+      expect(result.changed).toBe(true);
+    });
+
     it('waits for a database that does not exist yet (first launch)', () => {
       const result = runPortablePatch({
         root: patchRoot,

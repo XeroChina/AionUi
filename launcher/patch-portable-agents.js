@@ -182,14 +182,14 @@ function patchPortableAgents({ root, codebuddyPath, dbPath }) {
  * Full patch pass. Dependencies are injectable so the unit tests can exercise
  * every branch without spawning real processes or waiting on real timers.
  */
-function runPortablePatch({ root, pathDirs, waitMs = 0, resolveCli, probe }) {
+function runPortablePatch({ root, pathDirs, waitMs = 0, intervalMs = 500, resolveCli, probe, patch }) {
   const dbPath = path.join(root, 'Data', 'aionui', 'aionui-backend.db');
   const finish = (result, cli) => {
     appendLog(root, result.reason + (cli ? ' | ' + cli : ''));
     return result;
   };
   try {
-    if (waitMs > 0) waitForDatabase(dbPath, { timeoutMs: waitMs });
+    if (waitMs > 0) waitForDatabase(dbPath, { timeoutMs: waitMs, intervalMs });
     if (!fs.existsSync(dbPath)) return finish({ changed: false, reason: 'no-database' });
 
     const cli = typeof resolveCli === 'function' ? resolveCli() : resolveCodebuddyCommand(pathDirs || []);
@@ -199,7 +199,20 @@ function runPortablePatch({ root, pathDirs, waitMs = 0, resolveCli, probe }) {
       if (!validateAcpCli(cli, { probe })) return finish({ changed: false, reason: 'cli-not-acp' }, cli);
       writeValidationCache(root, cli);
     }
-    return finish(patchPortableAgents({ root, codebuddyPath: cli, dbPath }), cli);
+
+    const apply = typeof patch === 'function' ? patch : patchPortableAgents;
+    // On a first launch aioncore may create the DB file before its migrations
+    // seed agent_metadata. Retry those transient states briefly in wait mode.
+    const deadline = Date.now() + (waitMs > 0 ? 30000 : 0);
+    let result;
+    do {
+      result = apply({ root, codebuddyPath: cli, dbPath });
+      const transient =
+        result.reason === 'no-table' || result.reason === 'no-agent' || result.reason.startsWith('error:');
+      if (result.changed || !transient || Date.now() >= deadline) break;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(1, intervalMs));
+    } while (Date.now() < deadline);
+    return finish(result, cli);
   } catch (error) {
     return finish({ changed: false, reason: 'error: ' + (error instanceof Error ? error.message : String(error)) });
   }
